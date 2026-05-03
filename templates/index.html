@@ -1,0 +1,74 @@
+<!doctype html>
+<html>
+	<head>
+		<title>BrainScan</title>
+		<link rel="stylesheet" href="/static/style.css" />
+		<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+	</head>
+
+	<body>
+		<header>
+			<h1>🧠 BrainScan</h1>
+			<p>AI-powered brain MRI analysis</p>
+		</header>
+
+		<div class="container">
+			<!-- LEFT -->
+			<div class="card">
+				<div class="upload" onclick="triggerUpload()">Upload MRI</div>
+				<input type="file" id="fileInput" hidden />
+
+				<img id="preview" class="hidden" />
+				<img id="heatmap" class="hidden" />
+
+				<p class="hint">Highlighted regions show model attention.</p>
+			</div>
+
+			<!-- RIGHT -->
+			<div class="card">
+				<button id="analyzeBtn" class="hidden" onclick="upload()">
+					Analyze
+				</button>
+
+				<div id="loader" class="hidden">Analyzing...</div>
+
+				<div id="result" class="hidden">
+					<h2 id="label"></h2>
+
+					<div class="row">
+						<span id="confidence"></span>
+						<span id="trust"></span>
+					</div>
+
+					<p id="top2"></p>
+
+					<div class="progress"><div id="bar"></div></div>
+
+					<canvas id="chart"></canvas>
+
+					<div class="insight-box">
+						<h4>AI Insight</h4>
+						<p id="insight"></p>
+					</div>
+
+					<div class="model-box">
+						<h4>Model Performance</h4>
+						<p>Accuracy: <span class="accent">85.06%</span></p>
+						<p>Architecture: DenseNet121</p>
+						<p>Dataset: 7200 MRI scans</p>
+					</div>
+
+					<button
+						id="downloadBtn"
+						class="hidden"
+						onclick="downloadReport()"
+					>
+						Download Report
+					</button>
+				</div>
+			</div>
+		</div>
+
+		<script src="/static/script.js"></script>
+	</body>
+</html>
