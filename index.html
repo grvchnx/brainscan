@@ -5,15 +5,15 @@
 		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
 		<meta
 			name="description"
-			content="BrainScan is a modern AI brain tumor detection system running entirely in your browser using TensorFlow.js."
+			content="BrainScan is a clinical AI brain tumor detection simulation running client-side with TensorFlow.js and Grad-CAM interpretability."
 		/>
-		<title>BrainScan // AI Brain Tumor Detection</title>
+		<title>BrainScan // Clinical AI Brain Tumor Detection Simulation</title>
 
 		<!-- Google Fonts -->
 		<link rel="preconnect" href="https://fonts.googleapis.com" />
 		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 		<link
-			href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&family=Syne:wght@700;800&display=swap"
+			href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&family=Space+Mono:wght@400;700&family=Syne:wght@700;800&display=swap"
 			rel="stylesheet"
 		/>
 
@@ -23,60 +23,78 @@
 		<!-- TensorFlow.js (CDN Engine) -->
 		<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
 
-		<!-- jsPDF (CDN Report Exporter) -->
-		<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
-
 		<!-- Style sheet -->
 		<link rel="stylesheet" href="style.css" />
 	</head>
 	<body>
-		<!-- Fullscreen Initial Loader -->
+		<!-- Fullscreen Initial Loader & Disclaimer Screen -->
 		<div id="app-loader" class="loader-screen">
-			<div class="neo-card loader-card">
-				<div class="loader-icon-wrapper">
-					<span
-						class="loader-brain-emoji"
-						style="font-size: 48px; line-height: 1"
-						>🧠</span
-					>
+			<!-- Disclaimer stage (Initially visible) -->
+			<div id="disclaimer-stage" class="disclaimer-card">
+				<div class="disclaimer-header">
+					<i data-lucide="shield-alert" class="warning-icon"></i>
+					<h2>CLINICAL SCANNER SIMULATOR</h2>
 				</div>
-				<h1 class="loader-title">BRAINSCAN.AI</h1>
+				<div class="disclaimer-body">
+					<p class="highlight-text">
+						⚠️ WARNING: FOR EDUCATIONAL & RESEARCH DEMONSTRATION ONLY.
+					</p>
+					<p>
+						This application is an educational simulation of a medical deep learning diagnostics tool. It runs a pre-trained **DenseNet121** model locally in your browser using **TensorFlow.js WebGL GPU** acceleration.
+					</p>
+					<div class="disclaimer-box-important">
+						<strong>IMPORTANT SYSTEM GUIDELINES:</strong>
+						<ul>
+							<li>**Not for Clinical Diagnostics**: This tool is NOT a medical device and should NEVER be used to make diagnostic or treatment decisions.</li>
+							<li>**100% Local Processing**: Scans are preprocessed and analyzed completely inside your web browser. No data is transmitted to external servers, securing patient simulation privacy.</li>
+							<li>**Educational Intent**: Designed strictly to demonstrate client-side web application architectures and neural network interpretability (Grad-CAM).</li>
+						</ul>
+					</div>
+					<p class="footer-note">
+						Click the button below to accept these terms, contact the Hugging Face Hub neural repository, and allocate tensors in local GPU memory.
+					</p>
+				</div>
+				<button id="btn-accept-disclaimer" class="neo-btn btn-primary" style="width: 100%;">
+					I UNDERSTAND - ACCEPT & INITIALIZE MODEL
+				</button>
+			</div>
+
+			<!-- Loading progress stage (Initially hidden) -->
+			<div id="loading-stage" class="loader-card hidden">
+				<div class="loader-card-header">
+					<div class="loader-icon-wrapper">
+						<span class="loader-brain-emoji">🧠</span>
+					</div>
+					<div style="text-align: left;">
+						<h1 class="loader-title">BRAINSCAN.AI</h1>
+						<div class="loader-cache-note">
+							IndexedDB Local Caching Active
+						</div>
+					</div>
+				</div>
 				<div class="progress-container">
 					<div
 						id="progress-bar"
-						class="progress-bar-fill indeterminate"
+						class="progress-bar-fill"
+						style="width: 0%;"
 					></div>
 				</div>
 				<p id="loader-status" class="loader-text">
-					Initializing engine...
+					Contacting Hugging Face neural repository...
 				</p>
-				<div
-					class="loader-source"
-					style="font-size: 11px; margin-top: 14px; opacity: 0.85"
-				>
+				
+				<!-- Terminal Console Logs -->
+				<div id="loading-console" class="loading-console">
+					<div class="loading-console-line">[SYS] Awaiting disclaimer acceptance...</div>
+				</div>
+
+				<div class="loader-source">
 					Source:
 					<a
 						href="https://huggingface.co/grvsnh/brainscan-tfjs"
 						target="_blank"
-						style="
-							color: var(--primary-blue);
-							font-weight: 700;
-							text-decoration: underline;
-						"
 						>grvsnh/brainscan-tfjs</a
 					>
-				</div>
-				<div
-					class="loader-cache-note"
-					style="
-						font-size: 9.5px;
-						margin-top: 6px;
-						opacity: 0.6;
-						text-transform: uppercase;
-						font-weight: 800;
-					"
-				>
-					IndexedDB Caching Enabled (Saves download on next visit)
 				</div>
 			</div>
 		</div>
@@ -85,15 +103,16 @@
 		<div id="error-screen" class="loader-screen hidden">
 			<div class="neo-card error-card">
 				<i data-lucide="shield-alert" class="error-icon"></i>
-				<h1 class="loader-title text-red">LOAD FAILED</h1>
+				<h1 class="loader-title text-red">INITIALIZATION FAILED</h1>
 				<p id="error-message" class="loader-text text-red">
-					Failed to initialize ONNX model.
+					Failed to initialize TensorFlow.js layers model.
 				</p>
 				<button
-					class="neo-btn btn-danger mt-4"
+					class="neo-btn btn-danger"
+					style="margin-top: 20px;"
 					onclick="window.location.reload()"
 				>
-					RETRY INITIALIZATION
+					RETRY BOOT SEQUENCE
 				</button>
 			</div>
 		</div>
@@ -103,18 +122,14 @@
 			<!-- Header -->
 			<header class="neo-header">
 				<div class="header-logo">
-					<span
-						class="logo-emoji"
-						style="font-size: 26px; line-height: 1"
-						>🧠</span
-					>
+					<span class="logo-emoji">🧠</span>
 					<div class="logo-text">BRAIN<span>SCAN</span></div>
 				</div>
 
 				<button
 					id="menu-toggle"
 					class="menu-toggle-btn"
-					aria-label="Toggle menu"
+					aria-label="Toggle navigation menu"
 				>
 					<i data-lucide="menu"></i>
 				</button>
@@ -130,13 +145,6 @@
 						ABOUT SYSTEM
 					</button>
 				</nav>
-
-				<div class="header-actions">
-					<div class="gpu-badge">
-						<span class="status-dot"></span>
-						<span>TF.JS GPU ACTIVE</span>
-					</div>
-				</div>
 			</header>
 
 			<!-- Content Pages -->
@@ -150,6 +158,7 @@
 								<i data-lucide="activity"></i> MRI SCAN TERMINAL
 							</h2>
 
+							<!-- Upload stage (hidden after image upload) -->
 							<div id="upload-stage" class="upload-container">
 								<div id="drag-drop-zone" class="drag-drop-zone">
 									<i
@@ -157,13 +166,13 @@
 										class="upload-icon"
 									></i>
 									<p class="upload-primary">
-										DRAG & DROP MRI IMAGE
+										DRAG & DROP MRI SCAN
 									</p>
 									<p class="upload-secondary">
-										or click to browse local files
+										or click to browse local directory
 									</p>
 									<span class="file-badge"
-										>JPEG / PNG ONLY</span
+										>DICOM EXPORT / JPEG / PNG</span
 									>
 								</div>
 								<input
@@ -171,12 +180,13 @@
 									id="file-input"
 									accept="image/*"
 									class="hidden"
+									style="display: none;"
 								/>
 
 								<div class="samples-section">
 									<h3 class="section-subtitle">
 										<i data-lucide="sparkles"></i>
-										PRE-LOADED CLINICAL TEST CASES
+										PRE-LOADED PATHOLOGY SAMPLES
 									</h3>
 									<div class="sample-grid">
 										<div
@@ -186,7 +196,7 @@
 											<div class="sample-img">
 												<img
 													src="samples/glioma.jpg"
-													alt="Glioma"
+													alt="Glioma MRI Sample"
 												/>
 											</div>
 											<span class="sample-label"
@@ -200,7 +210,7 @@
 											<div class="sample-img">
 												<img
 													src="samples/meningioma.jpg"
-													alt="Meningioma"
+													alt="Meningioma MRI Sample"
 												/>
 											</div>
 											<span class="sample-label"
@@ -214,7 +224,7 @@
 											<div class="sample-img">
 												<img
 													src="samples/pituitary.jpg"
-													alt="Pituitary"
+													alt="Pituitary MRI Sample"
 												/>
 											</div>
 											<span class="sample-label"
@@ -228,17 +238,18 @@
 											<div class="sample-img">
 												<img
 													src="samples/notumor.jpg"
-													alt="No Tumor"
+													alt="Healthy Control MRI Sample"
 												/>
 											</div>
 											<span class="sample-label"
-												>NO TUMOR</span
+												>NORMAL</span
 											>
 										</div>
 									</div>
 								</div>
 							</div>
 
+							<!-- Preview stage (visible after selection) -->
 							<div
 								id="preview-stage"
 								class="preview-container hidden"
@@ -247,7 +258,7 @@
 									<img
 										id="mri-preview-img"
 										src=""
-										alt="MRI Preview"
+										alt="MRI Preview Scan"
 										crossorigin="anonymous"
 									/>
 									<div
@@ -259,7 +270,7 @@
 											class="spin-icon"
 										></i>
 										<p>
-											Processing neural node parameters...
+											Running browser neural networks...
 										</p>
 									</div>
 								</div>
@@ -271,7 +282,7 @@
 								>
 									<div class="info-row">
 										<span class="info-label"
-											>Source File:</span
+											>Active Image:</span
 										>
 										<span
 											id="info-val-name"
@@ -281,7 +292,7 @@
 									</div>
 									<div class="info-row">
 										<span class="info-label"
-											>Resolution:</span
+											>Matrix Rescale:</span
 										>
 										<span
 											id="info-val-size"
@@ -291,22 +302,22 @@
 									</div>
 									<div class="info-row">
 										<span class="info-label"
-											>Inference Mode:</span
+											>Processing:</span
 										>
 										<span
 											id="info-val-gpu"
 											class="info-value text-green"
-											>Active (WebGL)</span
+											>Active WebGL GPU</span
 										>
 									</div>
 									<div class="info-row">
 										<span class="info-label"
-											>Integrity Status:</span
+											>Status Check:</span
 										>
 										<span
 											id="info-val-status"
 											class="info-value"
-											>Passed Quality Control</span
+											>Passed Quality Checks</span
 										>
 									</div>
 								</div>
@@ -316,16 +327,7 @@
 										id="btn-reset"
 										class="neo-btn btn-secondary"
 									>
-										<i data-lucide="rotate-ccw"></i> RESET
-										SCAN
-									</button>
-									<button
-										id="btn-report"
-										class="neo-btn btn-primary"
-										disabled
-									>
-										<i data-lucide="download"></i> SAVE PDF
-										REPORT
+										<i data-lucide="rotate-ccw"></i> RESET SCANNER
 									</button>
 								</div>
 							</div>
@@ -334,17 +336,14 @@
 						<!-- Right side: Diagnostics -->
 						<div class="neo-card panel panel-results">
 							<h2 class="panel-title">
-								<i data-lucide="brain"></i> DIAGNOSTIC RESULTS
+								<i data-lucide="brain"></i> SCAN CLASSIFICATION
 							</h2>
 
 							<div id="results-empty" class="empty-state">
 								<i data-lucide="scan" class="ghost-icon"></i>
-								<h3>NO ACTIVE MRI SCAN</h3>
+								<h3>WAITING FOR SCAN INPUT</h3>
 								<p>
-									Upload a brain MRI scan or choose one of the
-									pre-loaded clinical test cases on the left
-									to trigger the browser neural network and
-									view the Grad-CAM activation map.
+									Select an MRI scan sample or drop an image file on the left panel. The browser deep learning model will automatically process the matrix and output Grad-CAM heatmaps.
 								</p>
 							</div>
 
@@ -377,11 +376,10 @@
 										></i>
 										<div class="banner-text">
 											<h3 id="diag-label">
-												GLIOMA TUMOR CLASSIFIED
+												CLASSIFYING SCAN...
 											</h3>
 											<p id="diag-conf">
-												Inference Confidence Score:
-												98.42%
+												Calculating model weights probability...
 											</p>
 										</div>
 									</div>
@@ -389,41 +387,39 @@
 									<div class="visuals-section">
 										<h3 class="section-subtitle">
 											<i data-lucide="activity"></i>
-											VISUAL INTERPRETABILITY (GRAD-CAM)
+											BIONIC SPLIT-LENS VIEWPORT (GRAD-CAM)
 										</h3>
-										<div class="visuals-grid">
-											<div class="visual-box hidden">
-												<canvas
-													id="canvas-original"
-												></canvas>
-												<span class="visual-label"
-													>PREPROCESSED SCAN</span
-												>
+										
+										<!-- Interactive before/after split slider -->
+										<div class="split-slider-container">
+											<div class="slider-bg">
+												<canvas id="canvas-original"></canvas>
 											</div>
-											<div class="visual-box">
-												<canvas
-													id="canvas-heatmap"
-												></canvas>
-												<span class="visual-label"
-													>ATTENTION OVERLAY</span
-												>
+											<div class="slider-fg">
+												<canvas id="canvas-heatmap"></canvas>
+											</div>
+											<div class="slider-bar">
+												<div class="slider-handle">
+													<i data-lucide="arrow-left-right"></i>
+												</div>
 											</div>
 										</div>
+										
 										<div class="legend-container">
 											<span class="legend-text"
-												>LOW INTENSITY</span
+												>MIN RESPONSE</span
 											>
 											<div class="legend-bar"></div>
 											<span class="legend-text"
-												>HIGH INTENSITY</span
+												>MAX RESPONSE</span
 											>
 										</div>
 									</div>
 
 									<div class="chart-section">
 										<h3 class="section-subtitle">
-											<i data-lucide="activity"></i>
-											CLASSIFIER PROBABILITIES
+											<i data-lucide="bar-chart-2"></i>
+											CLASSIFIER CONFIDENCE PROBABILITIES
 										</h3>
 										<div
 											id="probabilities-chart"
@@ -440,18 +436,15 @@
 										<div class="snippet-header">
 											<i data-lucide="info"></i>
 											<h4 id="snippet-title">
-												Clinical Overview: Glioma
+												Clinical Overview
 											</h4>
 										</div>
 										<p id="snippet-desc">
-											Gliomas arise from glial cells. They
-											represent about 80% of all malignant
-											brain tumors.
+											Summary of pathology classification.
 										</p>
 										<p id="snippet-imaging">
-											<strong>MRI Imaging:</strong>
-											Presents as an irregular,
-											ring-enhancing lesion.
+											<strong>MRI Presentation:</strong>
+											Awaiting details.
 										</p>
 										<button
 											class="snippet-btn"
@@ -463,7 +456,7 @@
 													.click()
 											"
 										>
-											View clinical profiles
+											Browse clinical profiles
 											<i data-lucide="chevron-right"></i>
 										</button>
 									</div>
@@ -477,14 +470,10 @@
 				<section id="tab-clinical" class="tab-content">
 					<div class="neo-card panel panel-clinical">
 						<h2 class="panel-title">
-							<i data-lucide="brain"></i> BRAIN PATHOLOGY
-							REFERENCE DATABASE
+							<i data-lucide="book-open"></i> PATHOLOGY DATABASE REFERENCE
 						</h2>
 						<p class="section-intro">
-							Comprehensive clinical specifications, typical MRI
-							radiological criteria, treatment protocols, and
-							demographic statistics for the categories classified
-							by BrainScan.
+							Fact-checked clinical reference profiles corresponding to the tumor classifications analyzed by the deep learning DenseNet121 model.
 						</p>
 
 						<div class="clinical-profiles-grid">
@@ -492,7 +481,7 @@
 							<div class="profile-card">
 								<div class="profile-header">
 									<span class="badge badge-danger"
-										>PATHOLOGY</span
+										>GLIOMA</span
 									>
 									<h3>GLIOMA</h3>
 									<span class="profile-subtitle"
@@ -501,72 +490,43 @@
 								</div>
 								<div class="profile-body">
 									<div class="profile-item">
-										<h4>Clinical Description</h4>
+										<h4>Pathological Description</h4>
 										<p>
-											Gliomas originate from glial cells
-											(astrocytes, oligodendrocytes, or
-											ependymal cells). They are
-											infiltrative in nature and represent
-											the vast majority of malignant
-											primary brain tumors.
+											Gliomas originate from glial cells (astrocytes, oligodendrocytic, or ependymal cells) that support and protect brain neurons. Gliomas constitute approximately 80% of all malignant primary brain tumors, though they make up around 30% of all primary brain tumors (benign and malignant combined). Glioblastoma (WHO Grade IV) is the most common and aggressive form.
 										</p>
 									</div>
 									<div class="profile-item">
 										<h4>Key Symptoms</h4>
 										<ul>
 											<li>
-												Progressive headaches (worse in
-												the morning)
+												Progressive headaches (characteristically worse in the morning or when lying flat)
 											</li>
 											<li>
-												New-onset seizures in adults
+												New-onset seizures in adult patients
 											</li>
 											<li>
-												Cognitive deficits, speech
-												disruptions (aphasia)
+												Cognitive decline, confusion, or personality alterations
 											</li>
 											<li>
-												Motor weakness or hemiparesis
+												Hemiparesis (focal motor weakness) or speech disturbances (aphasia)
 											</li>
 										</ul>
 									</div>
 									<div class="profile-item">
 										<h4>Radiological MRI Features</h4>
 										<p>
-											Often presents as an irregular,
-											thick-walled, ring-enhancing mass on
-											contrast T1-weighted imaging.
-											Surrounding vasogenic edema shows
-											high signal on T2/FLAIR.
+											Often presents as an irregular, thick-walled, ring-enhancing mass on contrast-enhanced T1-weighted imaging. Associated vasogenic edema displays high signal intensity on T2-weighted and FLAIR sequences.
 										</p>
 									</div>
 									<div class="profile-item">
-										<h4>Treatment & Clinical Management</h4>
+										<h4>Clinical Management</h4>
 										<p>
-											Maximal safe surgical resection
-											followed by adjuvant radiotherapy
-											and chemotherapy (standard Stupp
-											protocol with Temozolomide for
-											high-grade gliomas).
-										</p>
-									</div>
-									<div class="profile-item">
-										<h4>Incidence & Prognosis</h4>
-										<p>
-											Accounts for 80% of malignant brain
-											tumors. Survival rates depend
-											heavily on grade: low-grade has a
-											favorable 5-year outlook (>80%),
-											while Glioblastoma (Grade IV)
-											remains challenging.
+											Standard care involves maximal safe surgical resection followed by concurrent radiotherapy and chemotherapy (Stupp protocol utilizing Temozolomide for high-grade tumors).
 										</p>
 									</div>
 									<div class="action-alert alert-high">
-										<strong>Clinical Action Level:</strong>
-										<span
-											>CRITICAL URGENCY (NEURO-ONCOLOGY
-											CONSULT)</span
-										>
+										<strong>Clinical Urgency Level:</strong>
+										<span>CRITICAL (NEURO-ONCOLOGY CONSULT)</span>
 									</div>
 								</div>
 							</div>
@@ -575,81 +535,49 @@
 							<div class="profile-card">
 								<div class="profile-header">
 									<span class="badge badge-danger"
-										>PATHOLOGY</span
+										>MENINGIOMA</span
 									>
 									<h3>MENINGIOMA</h3>
 									<span class="profile-subtitle"
-										>Common dural-based Extra-axial
-										Tumor</span
+										>Common Extra-axial Dural-based Tumor</span
 									>
 								</div>
 								<div class="profile-body">
 									<div class="profile-item">
-										<h4>Clinical Description</h4>
+										<h4>Pathological Description</h4>
 										<p>
-											Meningiomas arise from arachnoid cap
-											cells of the meninges. They grow
-											extra-axially (outside the brain
-											parenchyma) and compress the brain
-											tissue rather than invading it. Over
-											90% are benign (WHO Grade I).
+											Meningiomas arise from the arachnoid cap cells of the meninges, the protective membranes wrapping the brain and spinal cord. They grow outside the brain tissue itself (extra-axial), compressing rather than invading the brain parenchyma. They represent the most common primary brain tumor (~37% to 40% of all primary cases) and are benign (WHO Grade I) in over 90% of instances.
 										</p>
 									</div>
 									<div class="profile-item">
 										<h4>Key Symptoms</h4>
 										<ul>
 											<li>
-												Gradual, localized headaches
+												Gradual, slowly increasing local headaches
 											</li>
 											<li>
-												Focal deficits corresponding to
-												tumor location (e.g.
-												parasagittal weakness)
+												Focal neurological deficits correlating with tumor location (e.g., parasagittal tumors affecting lower limb motor functions)
 											</li>
 											<li>
-												double vision or progressive
-												cranial nerve palsies
+												Double vision (diplopia) or visual field disruptions
 											</li>
 										</ul>
 									</div>
 									<div class="profile-item">
 										<h4>Radiological MRI Features</h4>
 										<p>
-											Well-circumscribed, homogeneous,
-											strongly enhancing extra-axial mass.
-											Exhibits a characteristic "dural
-											tail sign" representing reactive
-											dural thickening.
+											Well-circumscribed, homogeneous, strongly enhancing extra-axial mass. Demonstrates a characteristic 'dural tail sign' representing reactive thickening of the adjacent dura mater.
 										</p>
 									</div>
 									<div class="profile-item">
-										<h4>Treatment & Clinical Management</h4>
+										<h4>Clinical Management</h4>
 										<p>
-											Asymptomatic small meningiomas are
-											managed with active surveillance
-											("watch-and-scan"). Symptomatic or
-											growing tumors require surgical
-											resection or stereotactic
-											radiosurgery (SRS).
-										</p>
-									</div>
-									<div class="profile-item">
-										<h4>Incidence & Prognosis</h4>
-										<p>
-											The most common primary brain tumor
-											(~37% of all cases). Incidence
-											increases with age and is twice as
-											common in females. The 5-year
-											survival rate exceeds 95% for benign
-											grades.
+											Small, asymptomatic lesions are managed through active surveillance (serial MRI scans). Symptomatic or expanding tumors require surgical resection or stereotactic radiosurgery (SRS).
 										</p>
 									</div>
 									<div class="action-alert alert-moderate">
-										<strong>Clinical Action Level:</strong>
-										<span
-											>MODERATE URGENCY (NEUROLOGICAL
-											WATCH)</span
-										>
+										<strong>Clinical Urgency Level:</strong>
+										<span>MODERATE (NEUROSURGICAL WATCH)</span>
 									</div>
 								</div>
 							</div>
@@ -658,83 +586,49 @@
 							<div class="profile-card">
 								<div class="profile-header">
 									<span class="badge badge-danger"
-										>PATHOLOGY</span
+										>PITUITARY</span
 									>
 									<h3>PITUITARY TUMOR</h3>
 									<span class="profile-subtitle"
-										>Sellar-based Endocrine Tumor</span
+										>Sellar-based Endocrine Tumor (PitNET)</span
 									>
 								</div>
 								<div class="profile-body">
 									<div class="profile-item">
-										<h4>Clinical Description</h4>
+										<h4>Pathological Description</h4>
 										<p>
-											Pituitary tumors develop in the
-											sellar region of the pituitary
-											gland. They are classified into
-											functioning adenomas (secreting
-											active hormones like prolactin or
-											ACTH) and non-functioning adenomas.
+											Pituitary tumors (now designated as Pituitary Neuroendocrine Tumors or PitNETs) arise in the sellar region of the pituitary gland. They account for 10% to 15% of all primary brain tumors and are almost always benign. They are divided into functioning adenomas (secreting active hormones like Prolactin, ACTH, or Growth Hormone) and non-functioning adenomas.
 										</p>
 									</div>
 									<div class="profile-item">
 										<h4>Key Symptoms</h4>
 										<ul>
 											<li>
-												Visual field deficits
-												(bitemporal hemianopsia due to
-												optic chiasm compression)
+												Bitemporal hemianopsia (loss of outer visual fields due to compression of the optic chiasm located above the sella)
 											</li>
 											<li>
-												Galactorrhea, erectile
-												dysfunction, or amenorrhea
-												(hyperprolactinemia)
+												Endocrine deficits or systemic hormonal syndromes (e.g., galactorrhea, amenorrhea, Cushing's disease, or acromegaly)
 											</li>
 											<li>
-												Acromegaly or Cushing's disease
-												symptoms
+												Persistent retro-orbital headaches
 											</li>
 										</ul>
 									</div>
 									<div class="profile-item">
 										<h4>Radiological MRI Features</h4>
 										<p>
-											Sellar or suprasellar mass.
-											Microadenomas (<10mm) appear
-											hypointense relative to normal gland
-											on contrast. Macroadenomas (>10mm)
-											can assume a "snowman" shape as they
-											expand upward.
+											Located inside the sella turcica. Microadenomas (<10mm) show delayed enhancement relative to normal gland tissue. Macroadenomas (>10mm) show suprasellar extension, creating a 'snowman' or 'figure-eight' shape.
 										</p>
 									</div>
 									<div class="profile-item">
-										<h4>Treatment & Clinical Management</h4>
+										<h4>Clinical Management</h4>
 										<p>
-											Prolactinomas are managed first with
-											dopamine agonists (Cabergoline).
-											Other macroadenomas with visual
-											compromise require transsphenoidal
-											hypophysectomy (endoscopic
-											resection).
-										</p>
-									</div>
-									<div class="profile-item">
-										<h4>Incidence & Prognosis</h4>
-										<p>
-											Represents 10% to 15% of all primary
-											brain tumors. Almost always benign
-											adenomas. Long-term prognosis is
-											excellent, though endocrine
-											replacement therapy is frequently
-											required.
+											Functioning prolactinomas are managed pharmacologically with dopamine agonists (e.g., Cabergoline). Other symptomatic macroadenomas require endoscopic transsphenoidal surgical resection.
 										</p>
 									</div>
 									<div class="action-alert alert-moderate">
-										<strong>Clinical Action Level:</strong>
-										<span
-											>MODERATE TO HIGH (ENDOCRINE +
-											NEUROSURGERY EVAL)</span
-										>
+										<strong>Clinical Urgency Level:</strong>
+										<span>MODERATE TO HIGH (ENDOCRINE EVAL)</span>
 									</div>
 								</div>
 							</div>
@@ -745,74 +639,42 @@
 									<span class="badge badge-safe">NORMAL</span>
 									<h3>NO TUMOR DETECTED</h3>
 									<span class="profile-subtitle"
-										>Standard Non-Pathological
-										Neuroanatomy</span
+										>Unremarkable Structural Brain Anatomy</span
 									>
 								</div>
 								<div class="profile-body">
 									<div class="profile-item">
-										<h4>Clinical Description</h4>
+										<h4>Pathological Description</h4>
 										<p>
-											A normal brain MRI reveals intact
-											grey-white matter differentiation,
-											symmetrical sulcal patterns, normal
-											ventricular morphology, and absence
-											of abnormal contrast enhancement or
-											mass effect.
+											A normal scan shows symmetric cerebral hemispheres with intact grey-white matter differentiation. There is no evidence of pathologically abnormal tissue enhancement, midline shifts, mass effect on ventricles, abnormal vascular anomalies, or structural space-occupying lesions.
 										</p>
 									</div>
 									<div class="profile-item">
 										<h4>Key Symptoms</h4>
 										<ul>
 											<li>
-												No neurological deficits
-												associated with structural mass
-												lesions.
+												No focal neurological deficits related to mass compression or tissue swelling.
 											</li>
 											<li>
-												Active symptoms (e.g. migraine,
-												cluster headaches) require
-												investigation into metabolic,
-												vascular, or functional causes.
+												Active physical symptoms (e.g., chronic migraines, cluster headaches, tension headaches) require clinical investigation into metabolic, functional, vascular, or environmental causes.
 											</li>
 										</ul>
 									</div>
 									<div class="profile-item">
 										<h4>Radiological MRI Features</h4>
 										<p>
-											Normal anatomy without displacement,
-											midline shift, edema, or filling
-											defects. Ventricles are proportional
-											to age. Brainstem and cerebellum are
-											intact.
+											Normal structural proportions. Intact ventricles, cisterns, and subarachnoid spaces. Regular skull base and cranial structures without contrast enhancement.
 										</p>
 									</div>
 									<div class="profile-item">
-										<h4>Treatment & Clinical Management</h4>
+										<h4>Clinical Management</h4>
 										<p>
-											No neurosurgical or oncology
-											intervention indicated. Recommend
-											supportive therapy or referral to
-											neurology specialists if headache,
-											dizziness, or peripheral symptoms
-											persist.
-										</p>
-									</div>
-									<div class="profile-item">
-										<h4>Incidence & Prognosis</h4>
-										<p>
-											Used as baseline diagnostic control.
-											Indicates typical tissue
-											configurations. Long-term prognosis
-											related to structural mass lesions
-											is clear.
+											No neuro-oncology or neurosurgical intervention indicated. Patients presenting with active symptoms should seek evaluation from a general neurologist for primary headache disorders or nerve system management.
 										</p>
 									</div>
 									<div class="action-alert alert-low">
-										<strong>Clinical Action Level:</strong>
-										<span
-											>ROUTINE WELLNESS OBSERVATION</span
-										>
+										<strong>Clinical Urgency Level:</strong>
+										<span>ROUTINE WELLNESS OBSERVATION</span>
 									</div>
 								</div>
 							</div>
@@ -824,95 +686,60 @@
 				<section id="tab-about" class="tab-content">
 					<div class="neo-card panel panel-about">
 						<h2 class="panel-title">
-							<i data-lucide="info"></i> ABOUT BRAINSCAN AI
+							<i data-lucide="info"></i> ABOUT BRAINSCAN AI ARCHITECTURE
 						</h2>
 
 						<div class="about-content">
 							<div class="about-section">
-								<h3>Neural Network Architecture</h3>
+								<h3>Client-Side Neural Network Architecture</h3>
 								<p>
-									BrainScan utilizes a deep Convolutional
-									Neural Network (CNN) architecture trained on
-									a public brain MRI dataset. The network
-									classifies MRI scans into four distinct
-									categories: <strong>Glioma</strong>,
-									<strong>Meningioma</strong>,
-									<strong>Pituitary Tumor</strong>, and
-									<strong>No Tumor (Normal)</strong>.
+									BrainScan runs a deep Convolutional Neural Network (CNN) based on the **DenseNet121** architecture. The model has been pre-trained to classify brain MRI scans into four distinct categories: **Glioma**, **Meningioma**, **Pituitary Tumor**, and **No Tumor (Normal)**.
 								</p>
 								<p>
-									The original Keras model
-									(`brain_tumor_model.h5`) was converted into
-									a TensorFlow.js compatible format
-									(`model.json` + shards) and is served
-									dynamically from Hugging Face to run
-									completely inside your browser using
-									<strong>TensorFlow.js</strong>.
+									The deep learning model was originally trained and serialized in Keras (`.h5` format) and converted using the **TensorFlow.js converter** into a split binary format (`model.json` + shard files). This enables the web application to fetch weights asynchronously and run inference directly in the client web browser.
 								</p>
 							</div>
 
 							<div class="about-section">
-								<h3>TensorFlow.js Edge Inference</h3>
+								<h3>TensorFlow.js WebGL GPU Execution</h3>
 								<p>
-									Unlike standard medical portals, BrainScan
-									processes all computations
-									<strong>locally in the browser</strong>
-									using WebGL/WASM GPU acceleration. This
-									ensures:
+									Unlike typical clinical diagnostic systems that transmit patient data to remote cloud servers, BrainScan executes deep learning algorithms **100% locally in the browser**. This framework leverages client hardware capabilities:
 								</p>
 								<div class="features-grid">
 									<div class="feature-card">
-										<h4>100% DATA PRIVACY</h4>
+										<h4>ABSOLUTE DATA PRIVACY</h4>
 										<p>
-											Your MRI scans are processed
-											locally. Images are never uploaded
-											to any server, guaranteeing
-											compliance and complete privacy.
+											MRI scans are preprocessed on HTML5 canvas elements locally. Images are never uploaded to any remote web server, ensuring data integrity and zero security leaks.
 										</p>
 									</div>
 									<div class="feature-card">
-										<h4>GPU ACCELERATION</h4>
+										<h4>GPU GRAPHICS SPEED</h4>
 										<p>
-											Matrix operations execute on your
-											GPU via TensorFlow.js in
-											milliseconds without server delays
-											or queue waiting.
+											Matrix operations run on the local GPU via WebGL shaders, completing forward-pass model predictions and Grad-CAM calculations in milliseconds.
 										</p>
 									</div>
 									<div class="feature-card">
-										<h4>LOCAL CACHING</h4>
+										<h4>LOCAL WEIGHT CACHING</h4>
 										<p>
-											Model weight files are automatically
-											cached locally in the browser's
-											IndexedDB, saving network bandwidth
-											on subsequent visits.
+											Model weight shards are automatically cached locally inside the browser's IndexedDB via TensorFlow.js storage APIs, eliminating network downloads on subsequent scans.
 										</p>
 									</div>
 								</div>
 							</div>
 
 							<div class="about-section">
-								<h3>
-									Visual Interpretability via Class Activation
-									Mapping (CAM)
-								</h3>
+								<h3>Grad-CAM Math & Activation Heatmaps</h3>
 								<p>
-									To make the deep neural network inspectable,
-									BrainScan implements
-									<strong
-										>Class Activation Mapping (CAM)</strong
-									>.
+									To ensure deep neural network transparency, BrainScan implements **Gradient-weighted Class Activation Mapping (Grad-CAM)**. This clinical interpretability method tracks the features driving classifications:
 								</p>
 								<p>
-									By executing a submodel in real-time to
-									retrieve the activations of the final
-									convolutional layer (`relu`), calculating
-									global gradients of the classification
-									score, and blending them in JavaScript, the
-									app generates a smooth JET colormap overlay
-									on the MRI in less than 2ms. This highlights
-									the exact physical regions that influenced
-									the model's decision-making process.
+									During inference, the network isolates activations $A^k$ at the final 4D convolutional layer (`relu` in DenseNet121). It calculates the gradients of the winning class score $y^c$ (before softmax) with respect to $A^k$. By global average pooling these gradients, the system computes importance weights $\alpha_k^c$ for each channel:
+								</p>
+								<p style="font-family: 'Space Mono', monospace; background: rgba(0,0,0,0.4); padding: 12px; border-radius: 6px; text-align: center; font-size: 13px; border: 1px solid rgba(255,255,255,0.05); margin: 10px 0;">
+									L_GradCAM = ReLU( &sum;_k &alpha;_k^c * A^k )
+								</p>
+								<p>
+									The weighted channels are summed, passed through a ReLU activation, and upsampled to the original image dimensions. This produces a JET color heat overlay mapping the physical spatial coordinates that most strongly influenced the neural model's diagnostic simulation.
 								</p>
 							</div>
 						</div>
@@ -923,16 +750,16 @@
 			<!-- Footer -->
 			<footer class="neo-footer">
 				<div>
-					© 2026 BrainScan AI. Running client-side via TensorFlow.js.
+					© 2026 BrainScan AI. Educational Simulation running client-side via TensorFlow.js.
 				</div>
 				<div class="footer-right">
-					<span>Model: DenseNet Backbone (TF.js)</span>
+					<span>Model Backbone: DenseNet121 (TF.js Layers API)</span>
 					<span class="divider">|</span>
 					<a
 						href="https://github.com/grvchnx/brainscan"
 						target="_blank"
 						class="footer-link"
-						>Source Code <i data-lucide="external-link"></i
+						>Repository <i data-lucide="external-link"></i
 					></a>
 				</div>
 			</footer>

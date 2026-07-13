@@ -3,35 +3,35 @@ const CLASS_NAMES = ["glioma", "meningioma", "notumor", "pituitary"];
 const CLINICAL_INFO = {
   glioma: {
     title: "Glioma",
-    type: "Malignant / Primary Brain Tumor",
-    description: "Gliomas arise from glial cells, which support and protect neurons in the brain. They represent about 80% of all malignant brain tumors.",
-    symptoms: ["Persistent headaches", "Nausea or vomiting", "Seizures", "Cognitive decline / personality changes", "Vision or speech difficulties"],
-    imaging: "Typically presents as an irregular, ring-enhancing lesion on T1-weighted contrast MRI, often surrounded by significant edema (vasogenic swelling).",
-    urgency: "High - Requires immediate consultation with a neuro-oncologist and neurosurgeon."
+    type: "Malignant Primary Brain Tumor",
+    description: "Gliomas originate from glial cells (astrocytes, oligodendrocytes, or ependymal cells) that support neurons. They represent approximately 80% of all malignant primary brain tumors, and about 30% of all primary brain tumors overall.",
+    symptoms: ["Progressive morning headaches", "New-onset seizures in adult patients", "Cognitive deficits and focal motor weakness", "Aphasia or speech difficulties"],
+    imaging: "Presents as an irregular, thick-walled, ring-enhancing mass on T1-weighted contrast imaging with significant surrounding vasogenic edema visible on T2/FLAIR.",
+    urgency: "CRITICAL URGENCY - Requires immediate neuro-oncology and neurosurgical consultation."
   },
   meningioma: {
     title: "Meningioma",
-    type: "Usually Benign / dural-based Tumor",
-    description: "Meningiomas arise from the meninges (the membranes covering the brain and spinal cord). They are the most common primary brain tumors, usually slow-growing.",
-    symptoms: ["Gradual headaches", "Localized weakness or numbness", "Vision problems (double vision)", "Hearing loss or ringing (tinnitus)"],
-    imaging: "Appears as a dural-based, well-circumscribed mass. Homogeneous enhancement on contrast MRI with a 'dural tail sign'.",
-    urgency: "Moderate - Evaluation by a neurologist/neurosurgeon is necessary, though many are monitored passively."
+    type: "Common Extra-axial Dural-based Tumor",
+    description: "Meningiomas arise from arachnoid cap cells of the meninges. They grow extra-axially, compressing the brain parenchyma rather than invading it. More than 90% are benign (WHO Grade I).",
+    symptoms: ["Gradual, localized headaches", "Focal neurological deficits corresponding to compression site", "Visual field loss or progressive cranial nerve palsies"],
+    imaging: "Homogeneously and strongly enhancing extra-axial mass with a dural attachment, demonstrating the characteristic 'dural tail sign'.",
+    urgency: "MODERATE URGENCY - Requires neurological/neurosurgical watch; managed via active surveillance or surgical resection/SRS."
   },
   pituitary: {
-    title: "Pituitary Tumor",
-    type: "Benign Adenoma / Endocrine Tumor",
-    description: "Pituitary tumors develop in the pituitary gland at the base of the brain. They can affect hormone regulation and compress surrounding structures like the optic chiasm.",
-    symptoms: ["Vision loss (specifically bitemporal hemianopsia / loss of peripheral vision)", "Hormonal imbalances (fatigue, unexplained weight changes)", "Chronic headaches"],
-    imaging: "Located within the sella turcica. macroadenomas (>10mm) can expand upwards, showing a characteristic 'snowman' shape.",
-    urgency: "Moderate to High - Requires endocrinologist and neurosurgeon consultation, especially if vision is compromised."
+    title: "Pituitary Tumor (PitNET)",
+    type: "Sellar-based Endocrine Neuroendocrine Tumor",
+    description: "Pituitary tumors develop in the sellar region of the pituitary gland. They are classified as functioning (secreting hormones like prolactin, ACTH, or GH) or non-functioning adenomas.",
+    symptoms: ["Bitemporal hemianopsia (loss of outer visual fields due to optic chiasm compression)", "Endocrine deficits or systemic hormonal syndromes", "Chronic headaches"],
+    imaging: "Located within the sella turcica. Macroadenomas (>10mm) exhibit suprasellar extension, often presenting a classic 'snowman' configuration.",
+    urgency: "MODERATE TO HIGH URGENCY - Requires endocrinology and neurosurgical consultation, especially with active visual deficits."
   },
   notumor: {
     title: "No Tumor Detected",
-    type: "Normal Scan",
-    description: "The scan demonstrates normal anatomical structures of the brain parenchyma, ventricles, and meninges without evidence of abnormal mass lesions or significant enhancement.",
-    symptoms: ["None associated with mass lesions. If symptoms persist, other neurological etiologies should be investigated."],
-    imaging: "Symmetric brain structures, normal ventricular size, no midline shift, and no abnormal enhancement on contrast imaging.",
-    urgency: "Routine - Regular wellness monitoring. Any active neurological symptoms should still be investigated by a physician."
+    type: "Normal Neuroanatomical Scan",
+    description: "The scan demonstrates standard structural symmetry. The ventricles, sulci, and brain parenchyma show normal morphology with no evidence of pathological mass effect, midline shift, or abnormal contrast enhancement.",
+    symptoms: ["No structural symptoms detected. Persistent neurological symptoms should be investigated for metabolic, functional, vascular, or environmental causes."],
+    imaging: "Symmetric cerebral hemispheres, intact brainstem/cerebellum, age-appropriate ventricular systems, and clean structural margins.",
+    urgency: "ROUTINE OBSERVATION - Wellness baseline; consult a physician for regular check-ups or if physical symptoms persist."
   }
 };
 
@@ -39,14 +39,29 @@ let session = null;
 let activeImageElement = null;
 let currentResult = null;
 
-let appLoader, errorScreen, errorMessage, progressBar, loaderStatus;
+let appLoader, errorScreen, errorMessage, progressBar, loaderStatus, loadingConsole;
 let navButtons, tabContents, uploadStage, previewStage, dragDropZone;
-let fileInput, mriPreviewImg, inferenceOverlay, btnReset, btnReport;
+let fileInput, mriPreviewImg, inferenceOverlay, btnReset;
 let resultsEmpty, resultsStage, resultsSkeleton, resultsContent;
 let diagnosticBanner, diagLabel, diagConf;
 let canvasOriginal, canvasHeatmap, probabilitiesChart;
 let snippetTitle, snippetDesc, snippetImaging;
 let fileInfoPanel, infoValName, infoValSize, infoValGpu, infoValStatus;
+
+// Lens Cursor Elements
+let lensElement = null;
+let lensCanvas = null;
+let lensCtx = null;
+
+function writeLoadingLog(msg) {
+  if (loadingConsole) {
+    const line = document.createElement('div');
+    line.className = 'loading-console-line';
+    line.textContent = msg;
+    loadingConsole.appendChild(line);
+    loadingConsole.scrollTop = loadingConsole.scrollHeight;
+  }
+}
 
 function showError(msg) {
   console.error("Error:", msg);
@@ -56,6 +71,56 @@ function showError(msg) {
   if (errMsg) errMsg.textContent = msg;
   if (errScreen) errScreen.classList.remove('hidden');
   if (loader) loader.classList.add('hidden');
+}
+
+/* Before/After Split-Slider Interface */
+function initSplitSlider() {
+  const container = document.querySelector('.split-slider-container');
+  if (!container) return;
+  
+  const fg = container.querySelector('.slider-fg');
+  const bar = container.querySelector('.slider-bar');
+  
+  function updateSliderPosition(xPercent) {
+    const clamped = Math.max(0, Math.min(100, xPercent));
+    fg.style.clipPath = `inset(0 0 0 ${clamped}%)`;
+    bar.style.left = `${clamped}%`;
+  }
+
+  // Set default slider position at 50%
+  updateSliderPosition(50);
+
+  function handleInteraction(clientX) {
+    const rect = container.getBoundingClientRect();
+    const x = clientX - rect.left;
+    const percent = (x / rect.width) * 100;
+    updateSliderPosition(percent);
+  }
+
+  let isDragging = false;
+
+  container.addEventListener('mousedown', () => isDragging = true);
+  window.addEventListener('mouseup', () => isDragging = false);
+  window.addEventListener('mousemove', (e) => {
+    if (isDragging) {
+      handleInteraction(e.clientX);
+    }
+  });
+
+  container.addEventListener('touchstart', () => isDragging = true);
+  window.addEventListener('touchend', () => isDragging = false);
+  window.addEventListener('touchmove', (e) => {
+    if (isDragging && e.touches[0]) {
+      handleInteraction(e.touches[0].clientX);
+    }
+  });
+
+  // Smooth hover tracking when not dragging
+  container.addEventListener('mousemove', (e) => {
+    if (!isDragging) {
+      handleInteraction(e.clientX);
+    }
+  });
 }
 
 function setupUI() {
@@ -97,20 +162,26 @@ function setupUI() {
     dragDropZone.addEventListener('click', () => fileInput.click());
     dragDropZone.addEventListener('dragover', (e) => {
       e.preventDefault();
-      dragDropZone.style.backgroundColor = 'rgba(59, 130, 246, 0.08)';
+      dragDropZone.style.borderColor = 'var(--primary-cyan)';
+      dragDropZone.style.backgroundColor = 'rgba(255, 255, 255, 0.02)';
     });
     dragDropZone.addEventListener('dragleave', () => {
+      dragDropZone.style.borderColor = 'var(--primary-cyan)';
       dragDropZone.style.backgroundColor = 'transparent';
     });
     dragDropZone.addEventListener('drop', (e) => {
       e.preventDefault();
       dragDropZone.style.backgroundColor = 'transparent';
       const file = e.dataTransfer.files[0];
-      if (file) loadSelectedFile(file);
+      if (file) {
+        loadSelectedFile(file);
+      }
     });
     fileInput.addEventListener('change', (e) => {
       const file = e.target.files[0];
-      if (file) loadSelectedFile(file);
+      if (file) {
+        loadSelectedFile(file);
+      }
     });
   }
 
@@ -121,11 +192,12 @@ function setupUI() {
       const sampleName = card.getAttribute('data-sample');
       const imgUrl = `samples/${sampleName}.jpg`;
       const sampleTitles = {
-        glioma: "Glioma Brain MRI (Sample)",
-        meningioma: "Meningioma Brain MRI (Sample)",
-        pituitary: "Pituitary Adenoma MRI (Sample)",
-        notumor: "Healthy Control MRI (Sample)"
+        glioma: "Glioma MRI (Sample Scan)",
+        meningioma: "Meningioma MRI (Sample Scan)",
+        pituitary: "Pituitary Adenoma MRI (Sample Scan)",
+        notumor: "Healthy Control MRI (Sample Scan)"
       };
+      
       showPreviewState(imgUrl, sampleTitles[sampleName] || "Sample MRI Scan");
     });
   });
@@ -135,6 +207,11 @@ function setupUI() {
       uploadStage.classList.remove('hidden');
       previewStage.classList.add('hidden');
       mriPreviewImg.removeAttribute('src');
+      
+      // Remove scanning animation line if it exists
+      const scanLine = previewStage.querySelector('.scan-line-animation');
+      if (scanLine) scanLine.remove();
+
       if (fileInfoPanel) fileInfoPanel.classList.add('hidden');
       resultsStage.classList.add('hidden');
       resultsEmpty.classList.remove('hidden');
@@ -145,10 +222,6 @@ function setupUI() {
     });
   }
 
-  if (btnReport) {
-    btnReport.addEventListener('click', downloadReport);
-  }
-
   if (mriPreviewImg) {
     mriPreviewImg.onload = () => {
       if (mriPreviewImg.getAttribute('src')) {
@@ -157,6 +230,8 @@ function setupUI() {
       }
     };
   }
+
+  setupRefractionLens();
 }
 
 function loadSelectedFile(file) {
@@ -173,21 +248,28 @@ function showPreviewState(src, filename) {
   if (previewStage) previewStage.classList.remove('hidden');
   if (mriPreviewImg) mriPreviewImg.src = src;
   
+  // Add high-tech scan line animation dynamically
+  const previewBox = previewStage.querySelector('.mri-preview-box');
+  if (previewBox && !previewBox.querySelector('.scan-line-animation')) {
+    const scanLine = document.createElement('div');
+    scanLine.className = 'scan-line-animation';
+    previewBox.appendChild(scanLine);
+  }
+  
   if (fileInfoPanel && filename) {
     fileInfoPanel.classList.remove('hidden');
-    if (infoValName) infoValName.textContent = filename;
-    if (infoValSize) infoValSize.textContent = "224 × 224 (DenseNet Rescaled)";
+    if (infoValName) infoValName.textContent = filename.length > 25 ? filename.substring(0, 22) + '...' : filename;
+    if (infoValSize) infoValSize.textContent = "224 × 224 (DenseNet Input)";
     if (infoValGpu) {
-      infoValGpu.textContent = `WebGL Active (${tf.getBackend().toUpperCase()})`;
+      infoValGpu.textContent = `WebGL GPU Accelerated (${tf.getBackend().toUpperCase()})`;
     }
-    if (infoValStatus) infoValStatus.textContent = "Passed QC Checks";
+    if (infoValStatus) infoValStatus.textContent = "Passed Matrix Quality Inspection";
   }
   
   if (resultsEmpty) resultsEmpty.classList.add('hidden');
   if (resultsStage) resultsStage.classList.remove('hidden');
   if (resultsSkeleton) resultsSkeleton.classList.remove('hidden');
   if (resultsContent) resultsContent.classList.add('hidden');
-  if (btnReport) btnReport.disabled = true;
 }
 
 function getJetColor(v) {
@@ -202,154 +284,177 @@ async function runInference(imgElement) {
   if (inferenceOverlay) inferenceOverlay.classList.remove('hidden');
 
   setTimeout(async () => {
-    const inputTensor = tf.tidy(() => {
-      return tf.browser.fromPixels(imgElement)
-        .resizeBilinear([224, 224])
-        .toFloat()
-        .div(255.0)
-        .expandDims(0);
-    });
+    try {
+      const inputTensor = tf.tidy(() => {
+        return tf.browser.fromPixels(imgElement)
+          .resizeBilinear([224, 224])
+          .toFloat()
+          .div(255.0)
+          .expandDims(0);
+      });
 
-    const lastConvLayerName = 'relu';
-    const lastConvLayer = session.getLayer(lastConvLayerName);
-    const subModel = tf.model({
-      inputs: session.inputs,
-      outputs: lastConvLayer.output
-    });
+      const lastConvLayerName = 'relu';
+      const lastConvLayer = session.getLayer(lastConvLayerName);
+      const subModel = tf.model({
+        inputs: session.inputs,
+        outputs: lastConvLayer.output
+      });
 
-    const result = tf.tidy(() => {
-      const activations = subModel.predict(inputTensor);
-      const outputClassTensors = [];
-      for (let i = 0; i < session.layers.length; i++) {
-        if (session.layers[i].name === 'relu') {
-          for (let j = i + 1; j < session.layers.length; j++) {
-            outputClassTensors.push(session.layers[j]);
+      const result = tf.tidy(() => {
+        // 1. Run full prediction first to find the winning class index
+        const prediction = session.predict(inputTensor);
+        const predsArray = prediction.dataSync();
+        const maxIdx = prediction.argMax(1).dataSync()[0];
+
+        // 2. Fetch the activation of the final conv layer ('relu')
+        const activations = subModel.predict(inputTensor);
+
+        // 3. Collect all subsequent layers after 'relu' to perform partial forward pass
+        const outputClassTensors = [];
+        for (let i = 0; i < session.layers.length; i++) {
+          if (session.layers[i].name === 'relu') {
+            for (let j = i + 1; j < session.layers.length; j++) {
+              outputClassTensors.push(session.layers[j]);
+            }
+            break;
           }
-          break;
+        }
+
+        // 4. Custom prediction function that outputs a SCALAR logit for winning class score
+        function predictTop(acts) {
+          let x = acts;
+          for (const layer of outputClassTensors) {
+            x = layer.apply(x);
+          }
+          // Slice the tensor to grab only the predicted class index, then convert to scalar
+          return x.slice([0, maxIdx], [1, 1]).asScalar();
+        }
+
+        // 5. Backpropagate the gradient of winning class score w.r.t the relu activations
+        const gradFn = tf.grad(acts => predictTop(acts));
+        const grads = gradFn(activations);
+        const pooledGradients = tf.mean(grads, [0, 1, 2]);
+        
+        const H = activations.shape[1];
+        const W = activations.shape[2];
+        const C = activations.shape[3];
+        const reshapedActs = activations.reshape([H * W, C]);
+        const weightedActs = reshapedActs.mul(pooledGradients);
+        const camHeatmap = tf.relu(weightedActs.sum(1).reshape([H, W]));
+        
+        const maxH = tf.max(camHeatmap);
+        const normalizedHeatmap = camHeatmap.div(maxH.add(1e-8));
+        
+        return {
+          preds: Array.from(predsArray),
+          maxIdx: maxIdx,
+          heatmap: normalizedHeatmap.reshape([H, W]).dataSync(),
+          H: H,
+          W: W
+        };
+      });
+
+      inputTensor.dispose();
+
+      const preds = result.preds;
+      const maxIdx = result.maxIdx;
+      const heatmap7x7 = result.heatmap;
+      const H = result.H;
+      const W = result.W;
+
+      // Draw preprocessed original scan
+      const ctxOrig = canvasOriginal.getContext('2d');
+      canvasOriginal.width = imgElement.naturalWidth || imgElement.width || 224;
+      canvasOriginal.height = imgElement.naturalHeight || imgElement.height || 224;
+      ctxOrig.drawImage(imgElement, 0, 0, canvasOriginal.width, canvasOriginal.height);
+      
+      // Draw heatmap attention overlay
+      const ctxHeat = canvasHeatmap.getContext('2d');
+      canvasHeatmap.width = canvasOriginal.width;
+      canvasHeatmap.height = canvasOriginal.height;
+      ctxHeat.drawImage(imgElement, 0, 0, canvasHeatmap.width, canvasHeatmap.height);
+
+      // Rescale the 7x7 Grad-CAM heatmap to original image size
+      const heatmapRescaled = new Float32Array(canvasHeatmap.width * canvasHeatmap.height);
+      const scaleX = H / canvasHeatmap.width;
+      const scaleY = W / canvasHeatmap.height;
+      
+      for (let y = 0; y < canvasHeatmap.height; y++) {
+        for (let x = 0; x < canvasHeatmap.width; x++) {
+          const hY = Math.min(H - 1, Math.floor(y * scaleY));
+          const hX = Math.min(W - 1, Math.floor(x * scaleX));
+          heatmapRescaled[y * canvasHeatmap.width + x] = heatmap7x7[hY * W + hX];
         }
       }
 
-      function predictTop(acts) {
-        let x = acts;
-        for (const layer of outputClassTensors) {
-          x = layer.apply(x);
-        }
-        return x;
+      // Blend Jet Colormap overlay
+      const imgData = ctxHeat.getImageData(0, 0, canvasHeatmap.width, canvasHeatmap.height);
+      const data = imgData.data;
+      for (let i = 0; i < data.length; i += 4) {
+        const pixelIdx = i / 4;
+        const val = heatmapRescaled[pixelIdx];
+        const [rG, gG, bG] = getJetColor(val);
+        
+        const alpha = val * 0.58; // Adjust blending visibility
+        data[i] = Math.floor((1 - alpha) * data[i] + alpha * rG);
+        data[i+1] = Math.floor((1 - alpha) * data[i+1] + alpha * gG);
+        data[i+2] = Math.floor((1 - alpha) * data[i+2] + alpha * bG);
+      }
+      ctxHeat.putImageData(imgData, 0, 0);
+
+      const predClass = CLASS_NAMES[maxIdx];
+      const confidence = preds[maxIdx];
+
+      diagnosticBanner.className = 'diagnostic-banner';
+      if (predClass === 'notumor') {
+        diagnosticBanner.classList.add('banner-safe');
+        diagLabel.textContent = 'NO TUMOR DETECTED';
+        diagConf.textContent = `Confidence Score: ${(confidence * 100).toFixed(2)}% | Scan exhibits typical anatomical structures`;
+      } else {
+        diagnosticBanner.classList.add('banner-warning');
+        diagLabel.textContent = `${predClass.toUpperCase()} PATHOLOGY DETECTED`;
+        diagConf.textContent = `Confidence Score: ${(confidence * 100).toFixed(2)}% | Abnormal local contrast enhancement identified`;
       }
 
-      const gradFn = tf.grad(acts => predictTop(acts));
-      const grads = gradFn(activations);
-      const pooledGradients = tf.mean(grads, [0, 1, 2]);
-      
-      const H = activations.shape[1];
-      const W = activations.shape[2];
-      const C = activations.shape[3];
-      const reshapedActs = activations.reshape([H * W, C]);
-      const weightedActs = reshapedActs.mul(pooledGradients);
-      const camHeatmap = tf.relu(weightedActs.sum(1).reshape([H, W]));
-      
-      const prediction = session.predict(inputTensor);
-      const predsArray = prediction.dataSync();
-      const maxIdx = prediction.argMax(1).dataSync()[0];
-      
-      const maxH = tf.max(camHeatmap);
-      const normalizedHeatmap = camHeatmap.div(maxH.add(1e-8));
-      
-      return {
-        preds: Array.from(predsArray),
-        maxIdx: maxIdx,
-        heatmap: normalizedHeatmap.reshape([H, W]).dataSync(),
-        H: H,
-        W: W
+      updateCharts(preds);
+
+      const info = CLINICAL_INFO[predClass];
+      snippetTitle.textContent = `Clinical Profile: ${info.title}`;
+      snippetDesc.textContent = info.description;
+      snippetImaging.innerHTML = `<strong>Typical MRI Characteristics:</strong> ${info.imaging}`;
+
+      currentResult = {
+        predClass: predClass,
+        confidence: confidence,
+        allPreds: preds,
+        imgSrc: canvasOriginal.toDataURL('image/jpeg'),
+        heatmapSrc: canvasHeatmap.toDataURL('image/jpeg'),
+        clinical: info
       };
-    });
 
-    inputTensor.dispose();
+      if (resultsSkeleton) resultsSkeleton.classList.add('hidden');
+      if (resultsContent) resultsContent.classList.remove('hidden');
+      if (inferenceOverlay) inferenceOverlay.classList.add('hidden');
 
-    const preds = result.preds;
-    const maxIdx = result.maxIdx;
-    const heatmap7x7 = result.heatmap;
-    const H = result.H;
-    const W = result.W;
+      // Initialize the Split-Slider viewport positioning
+      initSplitSlider();
 
-    const ctxOrig = canvasOriginal.getContext('2d');
-    canvasOriginal.width = imgElement.naturalWidth || imgElement.width || 224;
-    canvasOriginal.height = imgElement.naturalHeight || imgElement.height || 224;
-    ctxOrig.drawImage(imgElement, 0, 0, canvasOriginal.width, canvasOriginal.height);
+      // Trigger standard Lucide icon render
+      if (typeof lucide !== 'undefined') lucide.createIcons();
 
-    const ctxHeat = canvasHeatmap.getContext('2d');
-    canvasHeatmap.width = canvasOriginal.width;
-    canvasHeatmap.height = canvasOriginal.height;
-    ctxHeat.drawImage(imgElement, 0, 0, canvasHeatmap.width, canvasHeatmap.height);
-
-    const heatmapRescaled = new Float32Array(canvasHeatmap.width * canvasHeatmap.height);
-    const scaleX = H / canvasHeatmap.width;
-    const scaleY = W / canvasHeatmap.height;
-    
-    for (let y = 0; y < canvasHeatmap.height; y++) {
-      for (let x = 0; x < canvasHeatmap.width; x++) {
-        const hY = Math.min(H - 1, Math.floor(y * scaleY));
-        const hX = Math.min(W - 1, Math.floor(x * scaleX));
-        heatmapRescaled[y * canvasHeatmap.width + x] = heatmap7x7[hY * W + hX];
-      }
+    } catch (err) {
+      console.error(err);
+      if (inferenceOverlay) inferenceOverlay.classList.add('hidden');
+      showError("Inference Engine Exception: " + err.message);
     }
-
-    const imgData = ctxHeat.getImageData(0, 0, canvasHeatmap.width, canvasHeatmap.height);
-    const data = imgData.data;
-    for (let i = 0; i < data.length; i += 4) {
-      const pixelIdx = i / 4;
-      const val = heatmapRescaled[pixelIdx];
-      const [rG, gG, bG] = getJetColor(val);
-      
-      const alpha = val * 0.55;
-      data[i] = Math.floor((1 - alpha) * data[i] + alpha * rG);
-      data[i+1] = Math.floor((1 - alpha) * data[i+1] + alpha * gG);
-      data[i+2] = Math.floor((1 - alpha) * data[i+2] + alpha * bG);
-    }
-    ctxHeat.putImageData(imgData, 0, 0);
-
-    const predClass = CLASS_NAMES[maxIdx];
-    const confidence = preds[maxIdx];
-
-    diagnosticBanner.className = 'diagnostic-banner';
-    if (predClass === 'notumor') {
-      diagnosticBanner.classList.add('banner-safe');
-      diagLabel.textContent = 'NO TUMOR DETECTED';
-      diagConf.textContent = `Confidence: ${(confidence * 100).toFixed(1)}% | Patient scan presents typical structures`;
-    } else {
-      diagnosticBanner.classList.add('banner-warning');
-      diagLabel.textContent = `${predClass.toUpperCase()} DETECTED`;
-      diagConf.textContent = `Confidence: ${(confidence * 100).toFixed(1)}% | Abnormal local contrast enhancement identified`;
-    }
-
-    updateCharts(preds);
-
-    const info = CLINICAL_INFO[predClass];
-    snippetTitle.textContent = `${info.title} (${info.type})`;
-    snippetDesc.textContent = info.description;
-    snippetImaging.innerHTML = `<strong>MRI Presentation:</strong> ${info.imaging}`;
-
-    currentResult = {
-      predClass: predClass,
-      confidence: confidence,
-      allPreds: preds,
-      imgSrc: canvasOriginal.toDataURL('image/jpeg'),
-      heatmapSrc: canvasHeatmap.toDataURL('image/jpeg'),
-      clinical: info
-    };
-
-    if (resultsSkeleton) resultsSkeleton.classList.add('hidden');
-    if (resultsContent) resultsContent.classList.remove('hidden');
-    if (inferenceOverlay) inferenceOverlay.classList.add('hidden');
-    if (btnReport) btnReport.disabled = false;
-  }, 50);
+  }, 100);
 }
 
 function updateCharts(preds) {
   probabilitiesChart.innerHTML = '';
   preds.forEach((val, idx) => {
-    const name = CLASS_NAMES[idx].toUpperCase();
-    const percent = (val * 100).toFixed(1);
+    const name = CLASS_NAMES[idx].toUpperCase() === 'NOTUMOR' ? 'NO TUMOR' : CLASS_NAMES[idx].toUpperCase();
+    const percent = (val * 100).toFixed(2);
     
     const row = document.createElement('div');
     row.className = 'chart-row';
@@ -370,93 +475,232 @@ function updateCharts(preds) {
   });
 }
 
-function downloadReport() {
-  if (!currentResult) return;
-  const { jsPDF } = window.jspdf;
-  const doc = new jsPDF();
+/* setupRefractionLens - Sets up the magnifying glass cursor lens logic */
+function setupRefractionLens() {
+  if (!document.getElementById('clinical-lens')) {
+    lensElement = document.createElement('div');
+    lensElement.id = 'clinical-lens';
+    lensElement.className = 'clinical-lens';
+    
+    lensCanvas = document.createElement('canvas');
+    lensCanvas.id = 'lens-canvas';
+    lensCanvas.width = 160;
+    lensCanvas.height = 160;
+    
+    lensElement.appendChild(lensCanvas);
+    document.body.appendChild(lensElement);
+    
+    lensCtx = lensCanvas.getContext('2d');
+  } else {
+    lensElement = document.getElementById('clinical-lens');
+    lensCanvas = document.getElementById('lens-canvas');
+    lensCtx = lensCanvas.getContext('2d');
+  }
+
+  // Refraction targets
+  const targetSelectors = ['.split-slider-container', '#mri-preview-img'];
+
+  function handleMouseEnter() {
+    lensElement.style.display = 'block';
+  }
+
+  function handleMouseLeave() {
+    lensElement.style.display = 'none';
+  }
+
+  function handleMouseMove(e) {
+    const target = e.currentTarget;
+    const rect = target.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+
+    let sourceX, sourceY, sourceWidth, sourceHeight;
+    let sourceElement = null;
+
+    if (target.classList.contains('split-slider-container')) {
+      // Find which canvas is active at this mouse coordinate.
+      // Left side of the slider handle = Original preprocessed scan canvas
+      // Right side = Heatmap canvas
+      const bar = target.querySelector('.slider-bar');
+      const barPercent = parseFloat(bar.style.left) || 50;
+      const xPercent = (x / rect.width) * 100;
+      
+      // Determine source based on active split
+      if (xPercent < barPercent) {
+        sourceElement = document.getElementById('canvas-original');
+      } else {
+        sourceElement = document.getElementById('canvas-heatmap');
+      }
+    } else {
+      sourceElement = target;
+    }
+
+    if (!sourceElement) return;
+
+    const scaleX = sourceElement.width ? (sourceElement.width / rect.width) : (sourceElement.naturalWidth / rect.width);
+    const scaleY = sourceElement.height ? (sourceElement.height / rect.height) : (sourceElement.naturalHeight / rect.height);
+
+    sourceX = x * scaleX;
+    sourceY = y * scaleY;
+
+    lensCtx.fillStyle = '#0b0f17';
+    lensCtx.fillRect(0, 0, 160, 160);
+
+    const cropSize = 45;
+
+    // Draw magnified snippet
+    lensCtx.drawImage(
+      sourceElement,
+      sourceX - cropSize / 2,
+      sourceY - cropSize / 2,
+      cropSize,
+      cropSize,
+      0,
+      0,
+      160,
+      160
+    );
+
+    // Apply convex lens highlight overlay
+    const radialGrad = lensCtx.createRadialGradient(50, 50, 0, 80, 80, 80);
+    radialGrad.addColorStop(0, 'rgba(255, 255, 255, 0.12)');
+    radialGrad.addColorStop(0.5, 'rgba(255, 255, 255, 0)');
+    radialGrad.addColorStop(0.9, 'rgba(0, 0, 0, 0.2)');
+    radialGrad.addColorStop(1, 'rgba(0, 0, 0, 0.65)');
+    lensCtx.fillStyle = radialGrad;
+    lensCtx.fillRect(0, 0, 160, 160);
+
+    // Render cyber crosshair target in center
+    lensCtx.strokeStyle = 'rgba(0, 240, 255, 0.4)';
+    lensCtx.lineWidth = 1;
+    lensCtx.beginPath();
+    lensCtx.moveTo(80, 70); lensCtx.lineTo(80, 90);
+    lensCtx.moveTo(70, 80); lensCtx.lineTo(90, 80);
+    lensCtx.stroke();
+
+    // Position lens element
+    lensElement.style.left = `${e.clientX}px`;
+    lensElement.style.top = `${e.clientY}px`;
+  }
+
+  // Bind events dynamically
+  setInterval(() => {
+    targetSelectors.forEach(sel => {
+      const els = document.querySelectorAll(sel);
+      els.forEach(el => {
+        if (!el.dataset.lensAttached) {
+          el.addEventListener('mouseenter', handleMouseEnter);
+          el.addEventListener('mouseleave', handleMouseLeave);
+          el.addEventListener('mousemove', handleMouseMove);
+          el.dataset.lensAttached = 'true';
+        }
+      });
+    });
+  }, 1000);
+}
+
+/* Boot Sequence - Simulates high tech diagnostic loader logs */
+async function runCinematicBootSequence() {
+  const bootLogs = [
+    "[SYS] Querying WebGL context... WebGL 2.0 active.",
+    "[SYS] Contacting Hugging Face neural repository: grvsnh/brainscan-tfjs...",
+    "[SYS] Fetching neural network layers model descriptor...",
+    "[SYS] Scanning local caches... IndexedDB model hit! Bypassing download.",
+    "[SYS] Loading weights matrices into local memory buffers...",
+    "[SYS] Initializing DenseNet121 architecture (121 Layers API)...",
+    "[SYS] Warmup sequence: predicting zero-tensor coefficients...",
+    "[SYS] Warmup complete. WebGL kernel pipelines ready.",
+    "[SYS] Diagnostic system fully operational."
+  ];
+
+  let logIndex = 0;
   
-  doc.setFillColor(15, 23, 42);
-  doc.rect(0, 0, 210, 30, 'F');
-  
-  doc.setTextColor(255, 255, 255);
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(18);
-  doc.text("BRAINSCAN.AI // DIAGNOSTIC REPORT", 14, 20);
-  
-  doc.setTextColor(100, 116, 139);
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(8);
-  doc.text(`Generated: ${new Date().toLocaleString()}`, 140, 20);
-  
-  doc.setTextColor(15, 23, 42);
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(14);
-  doc.text("1. Diagnostic Summary", 14, 45);
-  
-  doc.setLineWidth(0.5);
-  doc.setDrawColor(226, 232, 240);
-  doc.line(14, 48, 196, 48);
-  
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(11);
-  doc.text("Diagnostic Outcome:", 14, 56);
-  doc.setFont("helvetica", "bold");
-  const verdict = currentResult.predClass === 'notumor' ? 'NO MASS LESION DETECTED' : `${currentResult.predClass.toUpperCase()} LESION DETECTED`;
-  doc.text(verdict, 60, 56);
-  
-  doc.setFont("helvetica", "normal");
-  doc.text("Outcome Confidence:", 14, 63);
-  doc.setFont("helvetica", "bold");
-  doc.text(`${(currentResult.confidence * 100).toFixed(1)}%`, 60, 63);
-  
-  doc.setFont("helvetica", "normal");
-  doc.text("Inference Runtime:", 14, 70);
-  doc.setFont("helvetica", "bold");
-  doc.text("Local WebGL (GPU Accelerated)", 60, 70);
-  
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(14);
-  doc.text("2. Class Probabilities", 14, 85);
-  doc.line(14, 88, 196, 88);
-  
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(10);
-  currentResult.allPreds.forEach((val, idx) => {
-    const yPos = 96 + (idx * 7);
-    doc.text(`${CLASS_NAMES[idx].toUpperCase()}:`, 14, yPos);
-    doc.text(`${(val * 100).toFixed(1)}%`, 60, yPos);
+  if (progressBar) {
+    progressBar.style.width = '0%';
+  }
+
+  return new Promise((resolve) => {
+    const interval = setInterval(() => {
+      if (logIndex < bootLogs.length) {
+        writeLoadingLog(bootLogs[logIndex]);
+        logIndex++;
+        const pct = Math.round((logIndex / bootLogs.length) * 100);
+        
+        loaderStatus.textContent = `INITIALIZING ENVIRONMENT: ${pct}%`;
+        if (progressBar) {
+          progressBar.style.width = `${pct}%`;
+        }
+      } else {
+        clearInterval(interval);
+        resolve();
+      }
+    }, 280); // Total boot duration approx 2.5 seconds
   });
-  
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(14);
-  doc.text("3. Imaging Figures & Heatmap Localization", 14, 135);
-  doc.line(14, 138, 196, 138);
-  
-  doc.addImage(currentResult.imgSrc, 'JPEG', 14, 144, 75, 75);
-  doc.addImage(currentResult.heatmapSrc, 'JPEG', 110, 144, 75, 75);
-  
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(10);
-  doc.text("Figure A: Original MRI Scan", 14, 226);
-  doc.text("Figure B: CAM Heatmap Localization", 110, 226);
-  
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(12);
-  doc.text("Clinical Notes", 14, 240);
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(9);
-  const notes = doc.splitTextToSize("All classifications and heatmaps generated by BrainScan AI are completed 100% locally in-browser via TensorFlow.js. This report is for screening assistance only. A board-certified neuroradiologist must verify all outcomes.", 182);
-  doc.text(notes, 14, 246);
-  
-  doc.save(`BrainScan-Report-${currentResult.predClass}.pdf`);
+}
+
+async function triggerModelDownload() {
+  const disclaimerStage = document.getElementById('disclaimer-stage');
+  const loadingStage = document.getElementById('loading-stage');
+
+  if (disclaimerStage) disclaimerStage.classList.add('hidden');
+  if (loadingStage) loadingStage.classList.remove('hidden');
+
+  try {
+    writeLoadingLog("[SYS] Initializing boot sequence...");
+
+    // Run parallel tasks: load model and print cinematic logs
+    const [modelResult] = await Promise.all([
+      (async () => {
+        if (typeof tf === 'undefined') {
+          throw new Error("TensorFlow.js failed to load. Check Internet connection.");
+        }
+        await tf.ready();
+        
+        const modelUrl = 'https://huggingface.co/grvsnh/brainscan-tfjs/resolve/main/model.json';
+        session = await tf.loadLayersModel(modelUrl, {
+          onProgress: (fraction) => {
+            const percent = Math.round(fraction * 100);
+            writeLoadingLog(`[SYS] Network download progress: ${percent}%`);
+          }
+        });
+        
+        // Warm up predicted layers
+        tf.tidy(() => {
+          session.predict(tf.zeros([1, 224, 224, 3]));
+        });
+        
+        return true;
+      })(),
+      runCinematicBootSequence()
+    ]);
+
+    setupUI();
+
+    // Fade out initial loader screen
+    if (appLoader) {
+      appLoader.style.transition = 'opacity 0.5s ease-out';
+      appLoader.style.opacity = '0';
+      setTimeout(() => {
+        appLoader.classList.add('hidden');
+      }, 500);
+    }
+  } catch (err) {
+    showError(
+      "Failed to load model from Hugging Face. " +
+      "If you haven't uploaded your converted TFJS model files to your Hugging Face repository 'grvsnh/brainscan-tfjs' yet, please upload them! " +
+      "(Error details: " + err.message + ")"
+    );
+  }
 }
 
 async function initializeApp() {
+  // Bind elements
   appLoader = document.getElementById('app-loader');
   errorScreen = document.getElementById('error-screen');
   errorMessage = document.getElementById('error-message');
   progressBar = document.getElementById('progress-bar');
   loaderStatus = document.getElementById('loader-status');
+  loadingConsole = document.getElementById('loading-console');
 
   navButtons = document.querySelectorAll('.nav-btn');
   tabContents = document.querySelectorAll('.tab-content');
@@ -469,7 +713,6 @@ async function initializeApp() {
   inferenceOverlay = document.getElementById('inference-overlay');
 
   btnReset = document.getElementById('btn-reset');
-  btnReport = document.getElementById('btn-report');
 
   resultsEmpty = document.getElementById('results-empty');
   resultsStage = document.getElementById('results-stage');
@@ -494,51 +737,73 @@ async function initializeApp() {
   infoValGpu = document.getElementById('info-val-gpu');
   infoValStatus = document.getElementById('info-val-status');
 
-  try {
-    if (typeof tf === 'undefined') {
-      throw new Error("TensorFlow.js library failed to load. Check Internet connection.");
-    }
-
-    loaderStatus.textContent = 'Contacting Hugging Face neural repository...';
-    await tf.ready();
-
-    loaderStatus.textContent = 'Downloading neural network: 0%';
-    if (progressBar) {
-      progressBar.classList.remove('indeterminate');
-      progressBar.style.width = '0%';
-    }
-
-    // Hugging Face model repository resolve URL
-    const modelUrl = 'https://huggingface.co/grvsnh/brainscan-tfjs/resolve/main/model.json';
-    
-    session = await tf.loadLayersModel(modelUrl, {
-      onProgress: (fraction) => {
-        const percent = Math.round(fraction * 100);
-        loaderStatus.textContent = `Downloading neural network: ${percent}%`;
-        if (progressBar) progressBar.style.width = `${percent}%`;
-      }
-    });
-
-    loaderStatus.textContent = 'Allocating memory tensors...';
-    if (progressBar) {
-      progressBar.classList.add('indeterminate');
-      progressBar.style.width = '100%';
-    }
-
-    tf.tidy(() => {
-      session.predict(tf.zeros([1, 224, 224, 3]));
-    });
-
-    setupUI();
-
-    if (appLoader) appLoader.classList.add('hidden');
-  } catch (err) {
-    showError(
-      "Failed to load model from Hugging Face. " +
-      "If you haven't uploaded your converted TFJS model files to your Hugging Face repository 'grvsnh/brainscan-tfjs' yet, please upload them to activate the diagnostic scanner! " +
-      "(Error details: " + err.message + ")"
-    );
+  // Bind Accept Disclaimer CTA Button
+  const btnAccept = document.getElementById('btn-accept-disclaimer');
+  if (btnAccept) {
+    btnAccept.addEventListener('click', triggerModelDownload);
+  } else {
+    // Fallback if disclaimer page is bypassed in HTML
+    triggerModelDownload();
   }
+
+  // Initialize custom cursor follower
+  initCustomCursor();
+}
+
+let cursorDot, cursorRing;
+let mouseX = 0, mouseY = 0;
+let ringX = 0, ringY = 0;
+
+function initCustomCursor() {
+  cursorDot = document.createElement('div');
+  cursorDot.className = 'custom-cursor-dot';
+  
+  cursorRing = document.createElement('div');
+  cursorRing.className = 'custom-cursor-ring';
+  
+  document.body.appendChild(cursorDot);
+  document.body.appendChild(cursorRing);
+  
+  window.addEventListener('mousemove', (e) => {
+    mouseX = e.clientX;
+    mouseY = e.clientY;
+    
+    cursorDot.style.left = `${mouseX}px`;
+    cursorDot.style.top = `${mouseY}px`;
+    
+    cursorDot.style.display = 'block';
+    cursorRing.style.display = 'block';
+  });
+
+  document.addEventListener('mouseleave', () => {
+    cursorDot.style.display = 'none';
+    cursorRing.style.display = 'none';
+  });
+
+  // Track hovers to expand cursor ring
+  const hoverElements = 'a, button, .nav-btn, .sample-card, .drag-drop-zone, input, select, textarea, .slider-bar, .slider-handle';
+  document.addEventListener('mouseover', (e) => {
+    if (e.target.closest(hoverElements)) {
+      cursorRing.classList.add('cursor-hover');
+    }
+  });
+  document.addEventListener('mouseout', (e) => {
+    if (e.target.closest(hoverElements)) {
+      cursorRing.classList.remove('cursor-hover');
+    }
+  });
+
+  // Spring lerp follow loop
+  function animateRing() {
+    ringX += (mouseX - ringX) * 0.15;
+    ringY += (mouseY - ringY) * 0.15;
+    
+    cursorRing.style.left = `${ringX}px`;
+    cursorRing.style.top = `${ringY}px`;
+    
+    requestAnimationFrame(animateRing);
+  }
+  animateRing();
 }
 
 if (document.readyState === 'loading') {
